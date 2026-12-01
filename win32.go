@@ -33,6 +33,7 @@ var (
 	procSetForegroundWindow = user32.NewProc("SetForegroundWindow")
 	procCreateIconIndirect  = user32.NewProc("CreateIconIndirect")
 	procDestroyIcon         = user32.NewProc("DestroyIcon")
+	procLoadImageW          = user32.NewProc("LoadImageW")
 	procSetTimer            = user32.NewProc("SetTimer")
 	procKillTimer           = user32.NewProc("KillTimer")
 
@@ -83,6 +84,9 @@ const (
 	TPM_BOTTOMALIGN = 0x0020
 	TPM_LEFTALIGN   = 0x0000
 	TPM_RIGHTBUTTON = 0x0002
+	IMAGE_ICON      = 1
+	LR_DEFAULTSIZE  = 0x00000040
+	LR_SHARED       = 0x00008000
 
 	// Registry constants
 	HKEY_CURRENT_USER = uintptr(0x80000001)

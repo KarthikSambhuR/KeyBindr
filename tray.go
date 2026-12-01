@@ -55,7 +55,7 @@ func NewTrayApp(onTimer func(), onDestroy func()) (*TrayApp, error) {
 		return nil, err
 	}
 	app.hwnd = hwnd
-	app.hIcon = createTrayIcon()
+	app.hIcon = loadAppIcon(hInst)
 
 	tip, _ := syscall.UTF16FromString("KeyBindr")
 	app.nid = NOTIFYICONDATAW{
@@ -154,38 +154,53 @@ func showExitMenu(hwnd uintptr) {
 	)
 }
 
-// createTrayIcon builds a crisp 16x16 minimal keycap icon in memory (no .ico file needed).
+func loadAppIcon(hInst uintptr) uintptr {
+	// Resource ID 1 is embedded from icon.ico via rsrc_windows_amd64.syso.
+	hIcon, _, _ := procLoadImageW.Call(
+		hInst,
+		uintptr(1),
+		IMAGE_ICON,
+		0,
+		0,
+		LR_DEFAULTSIZE|LR_SHARED,
+	)
+	if hIcon != 0 {
+		return hIcon
+	}
+	return createTrayIcon()
+}
+
+// createTrayIcon builds a fallback 16x16 monochrome [ ] + [ ] icon in memory.
 func createTrayIcon() uintptr {
 	const w, h = 16, 16
 	pixels := make([]uint32, w*h)
-	// Colors in BGRA (0xAARRGGBB)
 	const (
-		bg     = 0xFF1E293B
-		border = 0xFF38BDF8
-		glyph  = 0xFFF8FAFC
+		bg    = 0xFF000000
+		white = 0xFFFFFFFF
 	)
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			idx := y*w + x
-			if x == 0 || y == 0 || x == w-1 || y == h-1 {
-				pixels[idx] = border
-			} else {
-				pixels[idx] = bg
+	for i := range pixels {
+		pixels[i] = bg
+	}
+	// Left solid keycap (x: 1..5, y: 5..10)
+	for y := 5; y <= 10; y++ {
+		for x := 1; x <= 5; x++ {
+			pixels[y*w+x] = white
+		}
+	}
+	// Plus sign (center at x=8, y=7..8)
+	pixels[7*w+7] = white
+	pixels[7*w+8] = white
+	pixels[7*w+9] = white
+	pixels[6*w+8] = white
+	pixels[8*w+8] = white
+	// Right hollow keycap (x: 11..14, y: 5..10)
+	for y := 5; y <= 10; y++ {
+		for x := 11; x <= 14; x++ {
+			if y == 5 || y == 10 || x == 11 || x == 14 {
+				pixels[y*w+x] = white
 			}
 		}
 	}
-	// Draw a minimal 'K' glyph in the center
-	for y := 4; y <= 11; y++ {
-		pixels[y*w+5] = glyph
-	}
-	pixels[7*w+6] = glyph
-	pixels[6*w+7] = glyph
-	pixels[5*w+8] = glyph
-	pixels[4*w+9] = glyph
-	pixels[8*w+7] = glyph
-	pixels[9*w+8] = glyph
-	pixels[10*w+9] = glyph
-	pixels[11*w+10] = glyph
 
 	hbmColor, _, _ := procCreateBitmap.Call(w, h, 1, 32, uintptr(unsafe.Pointer(&pixels[0])))
 	maskBits := make([]byte, (w*h)/8)
